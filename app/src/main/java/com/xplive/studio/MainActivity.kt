@@ -303,7 +303,7 @@ private fun StudioScreen(
                 StatusPill("EDIT MODE", Silver)
             }
         }
-        item { PreviewCanvas(scene, layers, title, selectedLayer, category) }
+        item { PreviewCanvas(scene, layers, title, selectedLayer, category, onSelectLayer) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -344,8 +344,10 @@ private fun StudioScreen(
             LayerRow(layer, selectedLayer == layer.id, { onSelectLayer(layer.id) }, {
                 val index = layers.indexOfFirst { it.id == layer.id }
                 if (index >= 0) layers[index] = layers[index].copy(visible = !layers[index].visible)
-            }, { layers.removeAll { it.id == layer.id } },
-                { moveLayer(layer.id, -1) }, { moveLayer(layer.id, 1) })
+            }, {
+                layers.removeAll { it.id == layer.id }
+                if (selectedLayer == layer.id) onSelectLayer(layers.firstOrNull()?.id ?: -1)
+            }, { moveLayer(layer.id, -1) }, { moveLayer(layer.id, 1) })
         }
         item {
             val activeLayer = layers.firstOrNull { it.id == selectedLayer }
@@ -458,7 +460,7 @@ private fun SettingsScreen(modifier: Modifier) {
 }
 
 @Composable
-private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming") {
+private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming", onSelectLayer: ((Int) -> Unit)? = null) {
     val visibleLayers = layers.count { it.visible }
     val canvasColors = when (scene) {
         "Starting" -> listOf(Color(0xFF29313A), Color(0xFF151B22), Color(0xFF080A0D))
@@ -522,6 +524,7 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
             val isSelected = selectedLayer == layer.id
             Surface(
                 modifier = Modifier.align(anchors[index % anchors.size])
+                    .then(if (onSelectLayer != null) Modifier.clickable { onSelectLayer(layer.id) } else Modifier)
                     .padding(9.dp)
                     .offset(x = layer.x.dp, y = layer.y.dp)
                     .graphicsLayer { alpha = layer.opacity; scaleX = layer.scale; scaleY = layer.scale },
