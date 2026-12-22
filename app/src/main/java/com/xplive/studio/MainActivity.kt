@@ -146,7 +146,7 @@ private fun XPApp() {
     }
     val persistenceKey = sceneLayers.entries.joinToString("|") { (sceneName, items) ->
         sceneName + ":" + items.joinToString(";") { item ->
-            "${item.id},${item.name},${item.detail},${item.kind},${item.visible},${item.opacity},${item.scale},${item.x},${item.y}"
+            "${item.id},${item.name},${item.detail},${item.kind},${item.visible},${item.opacity},${item.scale},${item.x},${item.y},${item.imageUri}"
         }
     }
     LaunchedEffect(persistenceKey, liveTitle, category, scene, canvasFormat) {
