@@ -1,10 +1,16 @@
 package com.xplive.studio
 
 import android.os.Bundle
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,6 +30,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF08090B)
 private val Panel = Color(0xFF121519)
@@ -58,7 +68,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Tab { HOME, STUDIO, OVERLAYS, SETTINGS }
 private enum class LayerKind { TEXT, BRAND, IMAGE, CHAT, WIDGET, ALERT }
-private data class LayerItem(val id: Int, val name: String, val detail: String, val icon: ImageVector, val kind: LayerKind = LayerKind.TEXT, val visible: Boolean = true, val opacity: Float = 1f, val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f)
+private data class LayerItem(val id: Int, val name: String, val detail: String, val icon: ImageVector, val kind: LayerKind = LayerKind.TEXT, val visible: Boolean = true, val opacity: Float = 1f, val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f, val imageUri: String? = null)
 
 @Composable
 private fun XPApp() {
@@ -115,13 +125,24 @@ private fun XPApp() {
                             item.optInt("id"), item.optString("name"), item.optString("detail"), icon, kind,
                             item.optBoolean("visible", true), item.optDouble("opacity", 1.0).toFloat(),
                             item.optDouble("scale", 1.0).toFloat(), item.optDouble("x", 0.0).toFloat(),
-                            item.optDouble("y", 0.0).toFloat()
+                            item.optDouble("y", 0.0).toFloat(), item.optString("imageUri").takeIf { it.isNotBlank() }
                         ))
                     }
                     this[sceneName] = restored
                 }
             }
         }
+    }
+    var pendingImageLayerId by remember { mutableIntStateOf(-1) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            sceneLayers.values.forEach { items ->
+                val index = items.indexOfFirst { it.id == pendingImageLayerId }
+                if (index >= 0) items[index] = items[index].copy(imageUri = uri.toString())
+            }
+        }
+        pendingImageLayerId = -1
     }
     val persistenceKey = sceneLayers.entries.joinToString("|") { (sceneName, items) ->
         sceneName + ":" + items.joinToString(";") { item ->
@@ -136,7 +157,7 @@ private fun XPApp() {
                 array.put(org.json.JSONObject().apply {
                     put("id", item.id); put("name", item.name); put("detail", item.detail)
                     put("kind", item.kind.name); put("visible", item.visible); put("opacity", item.opacity)
-                    put("scale", item.scale); put("x", item.x); put("y", item.y)
+                    put("scale", item.scale); put("x", item.x); put("y", item.y); put("imageUri", item.imageUri ?: "")
                 })
             }
             root.put(sceneName, array)
@@ -178,7 +199,11 @@ private fun XPApp() {
                 }, layers, selectedLayer, { selectedLayer = it }, canvasFormat, { canvasFormat = it },
                 { addLayer(it, "Custom overlay", Icons.Outlined.TextFields, LayerKind.TEXT) }, { tab = Tab.OVERLAYS }
             )
-            Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }) { name, kind ->
+            Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }, {
+                pendingImageLayerId = nextId
+                addLayer("Image asset", "Imported artwork", Icons.Outlined.Image, LayerKind.IMAGE)
+                imagePicker.launch(arrayOf("image/*"))
+            }) { name, kind ->
                 val icon = when (kind) {
                     LayerKind.TEXT -> Icons.Outlined.TextFields
                     LayerKind.BRAND -> Icons.Outlined.AutoAwesome
@@ -414,7 +439,7 @@ private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit)
 }
 
 @Composable
-private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerItem>, selectedLayer: Int, onSelect: (Int) -> Unit, addLayer: (String, LayerKind) -> Unit) {
+private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerItem>, selectedLayer: Int, onSelect: (Int) -> Unit, pickImage: () -> Unit, addLayer: (String, LayerKind) -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -426,7 +451,7 @@ private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerIt
             SectionCard("ADD ELEMENT", "Choose an element to place in your scene.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     AddTile(Modifier.weight(1f), Icons.Outlined.TextFields, "Text", "Titles & labels") { addLayer("New text", LayerKind.TEXT) }
-                    AddTile(Modifier.weight(1f), Icons.Outlined.Image, "Image", "Logo & artwork") { addLayer("Image asset", LayerKind.IMAGE) }
+                    AddTile(Modifier.weight(1f), Icons.Outlined.Image, "Image", "Choose from device") { pickImage() }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     AddTile(Modifier.weight(1f), Icons.Outlined.ChatBubbleOutline, "Chat panel", "Comment frame") { addLayer("Live chat panel", LayerKind.CHAT) }
@@ -572,6 +597,31 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
 }
 
 @Composable
+private fun LayerImagePreview(uri: String?, label: String) {
+    val context = LocalContext.current
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, key1 = uri) {
+        value = withContext(Dispatchers.IO) {
+            if (uri.isNullOrBlank()) null else runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uri))?.use { stream ->
+                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(bitmap = bitmap!!, contentDescription = label,
+            modifier = Modifier.size(width = 86.dp, height = 54.dp).clip(RoundedCornerShape(7.dp)),
+            contentScale = ContentScale.Crop)
+    } else {
+        Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Icon(Icons.Outlined.Image, null, tint = Silver, modifier = Modifier.size(18.dp))
+            Text("SELECT IMAGE", color = White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            Text("Logo & artwork", color = Muted, fontSize = 7.sp)
+        }
+    }
+}
+
+@Composable
 private fun LayerPreview(layer: LayerItem) {
     when (layer.kind) {
         LayerKind.TEXT -> Text(layer.name, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -580,11 +630,7 @@ private fun LayerPreview(layer: LayerItem) {
             Spacer(Modifier.width(6.dp))
             Text(layer.name, color = White, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         }
-        LayerKind.IMAGE -> Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Icon(Icons.Outlined.Image, null, tint = Silver, modifier = Modifier.size(18.dp))
-            Text("IMAGE PLACEHOLDER", color = White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-            Text("Artwork slot", color = Muted, fontSize = 7.sp)
-        }
+        LayerKind.IMAGE -> LayerImagePreview(layer.imageUri, layer.name)
         LayerKind.CHAT -> Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Forum, null, tint = Silver, modifier = Modifier.size(12.dp))
