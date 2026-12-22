@@ -732,8 +732,13 @@ private fun LayerRow(
     onToggle: (() -> Unit)?, onDelete: (() -> Unit)?,
     onMoveUp: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null, onDuplicate: (() -> Unit)? = null
 ) {
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onSelect), color = if (selected) Panel3 else Panel,
-        shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, if (selected) Silver.copy(alpha = 0.55f) else Stroke)) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Surface(
+        Modifier.fillMaxWidth().clickable(onClick = onSelect),
+        color = if (selected) Panel3 else Panel,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, if (selected) Silver.copy(alpha = 0.55f) else Stroke)
+    ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Panel2), contentAlignment = Alignment.Center) {
                 Icon(layer.icon, null, tint = Silver, modifier = Modifier.size(18.dp))
@@ -743,25 +748,27 @@ private fun LayerRow(
                 Text(layer.name, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(layer.detail, color = Muted, fontSize = 10.sp)
             }
-            if (onToggle != null) IconButton(onClick = onToggle, modifier = Modifier.size(34.dp)) {
-                Icon(if (layer.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, tint = if (layer.visible) Silver else Muted, modifier = Modifier.size(17.dp))
+            if (onToggle != null) {
+                IconButton(onClick = onToggle, modifier = Modifier.size(36.dp)) {
+                    Icon(if (layer.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, tint = if (layer.visible) Silver else Muted, modifier = Modifier.size(18.dp))
+                }
             }
-            if (onDuplicate != null) IconButton(onClick = onDuplicate, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.ContentCopy, null, tint = Silver, modifier = Modifier.size(15.dp))
-            }
-            if (onMoveUp != null) IconButton(onClick = onMoveUp, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.ArrowUpward, null, tint = Silver, modifier = Modifier.size(15.dp))
-            }
-            if (onMoveDown != null) IconButton(onClick = onMoveDown, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.ArrowDownward, null, tint = Silver, modifier = Modifier.size(15.dp))
-            }
-            if (onDelete != null) IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.DeleteOutline, null, tint = Muted, modifier = Modifier.size(17.dp))
+            if (onDelete != null || onDuplicate != null || onMoveUp != null || onMoveDown != null) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Outlined.MoreVert, null, tint = Silver, modifier = Modifier.size(19.dp))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (onDuplicate != null) DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { menuOpen = false; onDuplicate() })
+                        if (onMoveUp != null) DropdownMenuItem(text = { Text("Move up") }, leadingIcon = { Icon(Icons.Outlined.ArrowUpward, null) }, onClick = { menuOpen = false; onMoveUp() })
+                        if (onMoveDown != null) DropdownMenuItem(text = { Text("Move down") }, leadingIcon = { Icon(Icons.Outlined.ArrowDownward, null) }, onClick = { menuOpen = false; onMoveDown() })
+                        if (onDelete != null) DropdownMenuItem(text = { Text("Delete layer") }, leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null) }, onClick = { menuOpen = false; onDelete() })
+                    }
+                }
             }
         }
     }
 }
-
 @Composable
 private fun AddTile(modifier: Modifier, icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     Surface(modifier.clickable(onClick = onClick), color = Panel2, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, Stroke)) {
