@@ -1,29 +1,37 @@
 # XP LIVE
 
-A modern Android live streaming studio for console streaming and professional broadcasting.
+**A modern Android console streaming studio focused on broadcast design and scene customization.**
 
-## Project status
+XP LIVE is being built in stages. The current stage is dedicated to the complete studio interface and visual production workspace. The streaming engine and real console video input are intentionally excluded until the interface is finished and approved.
 
-The project starts with a completely new native Android interface built using Kotlin and Jetpack Compose with Material Design 3.
+## Interface workspace
 
-### Current interface foundation
-
-- Home dashboard and studio navigation
+- Home dashboard with studio status and workspace overview
+- Studio editor with a dedicated 16:10 design preview canvas
+- Scene selector: Starting, Gameplay, BRB, and Ending
 - Stream title and category controls
-- Video source selection UI
-- Custom RTMP destination placeholder
-- Settings screen
-- Dark graphite and silver visual system
-- Vector Material icons
-- GitHub Actions debug APK build
+- Overlay layer list with selection, visibility toggles, and removal
+- Overlay library with text, image placeholder, chat panel, and widget elements
+- Starter design presets for branding, gamer identity, chat frame, and alerts
+- Settings workspace
+- Dark graphite and silver Material Design 3 visual system
+- Vector Material icons and responsive Compose layouts
+
+## Development stages
+
+1. **Interface and visual editor** — current stage.
+2. Scene customization and overlay editing polish.
+3. Interface review and approval.
+4. Only after approval: inspect and integrate the existing Remote Play / streaming engine without replacing its working connection logic.
+5. End-to-end testing.
+
+## Important scope boundary
+
+The current preview is a design mockup, not a live PS4 feed. No Remote Play connection, video capture, TikTok connection, RTMP streaming, or broadcast engine is included in this stage. These will not be added until the interface work is complete and approved.
 
 ## Build
 
-The Android debug APK is built automatically on pushes to `main` and can be downloaded from the **XP-LIVE-debug** artifact in GitHub Actions.
-
-## Important
-
-The streaming engine is intentionally not included yet. The first development stage focuses on designing and validating the new interface. The existing engine will be inspected and integrated only after the interface is approved.
+GitHub Actions builds the Android debug APK on pushes to `main`. Download the `XP-LIVE-debug` artifact from the successful workflow run.
 
 ## Android
 
