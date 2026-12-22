@@ -11,6 +11,8 @@ XP LIVE is being built in stages. The current stage is dedicated to the complete
 - Scene selector: Starting, Gameplay, BRB, and Ending
 - Stream title and category controls
 - Overlay layer list with selection, visibility toggles, and removal
+- Live preview rendering for visible overlay labels
+- Selected-layer controls for name, opacity, scale, and X/Y placement
 - Overlay library with text, image placeholder, chat panel, and widget elements
 - Starter design presets for branding, gamer identity, chat frame, and alerts
 - Settings workspace
