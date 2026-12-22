@@ -129,7 +129,7 @@ private fun XPApp() {
             "${item.id},${item.name},${item.detail},${item.kind},${item.visible},${item.opacity},${item.scale},${item.x},${item.y}"
         }
     }
-    LaunchedEffect(persistenceKey, liveTitle, category, scene) {
+    LaunchedEffect(persistenceKey, liveTitle, category, scene, canvasFormat) {
         val root = org.json.JSONObject()
         sceneLayers.forEach { (sceneName, items) ->
             val array = org.json.JSONArray()
@@ -541,7 +541,7 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
                 }
                 Spacer(Modifier.weight(1f))
                 Surface(color = Color(0xCC090C10), shape = RoundedCornerShape(7.dp)) {
-                    Text("16:9 • DESIGN", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Muted, fontSize = 8.sp)
+                    Text(if (canvasRatio < 1f) "9:16 • PORTRAIT" else "16:9 • LANDSCAPE", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Muted, fontSize = 8.sp)
                 }
             }
         }
