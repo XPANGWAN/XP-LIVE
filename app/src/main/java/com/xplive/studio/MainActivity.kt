@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -79,7 +80,7 @@ private fun XPApp() {
     var category by remember { mutableStateOf(preferences.getString("category", "Gaming") ?: "Gaming") }
     var canvasFormat by remember { mutableStateOf(preferences.getString("canvas_format", "Portrait 9:16") ?: "Portrait 9:16") }
     val canvasRatio = if (canvasFormat == "Landscape 16:9") 16f / 9f else 9f / 16f
-    var scene by remember { mutableStateOf((preferences.getString("active_scene", "Gameplay") ?: "Gameplay").takeIf { it in listOf("Starting", "Gameplay", "BRB", "Ending") } ?: "Gameplay") }
+    var scene by remember { mutableStateOf(preferences.getString("active_scene", "Gameplay") ?: "Gameplay") }
     var selectedLayer by remember { mutableIntStateOf(1) }
     var nextId by remember { mutableIntStateOf(13) }
     val sceneLayers = remember {
@@ -107,7 +108,7 @@ private fun XPApp() {
             val saved = preferences.getString("scene_layers", null)
             if (!saved.isNullOrBlank()) runCatching {
                 val root = org.json.JSONObject(saved)
-                listOf("Starting", "Gameplay", "BRB", "Ending").forEach { sceneName ->
+                root.keys().asSequence().forEach { sceneName ->
                     val array = root.optJSONArray(sceneName) ?: return@forEach
                     val restored = mutableStateListOf<LayerItem>()
                     for (index in 0 until array.length()) {
@@ -133,6 +134,8 @@ private fun XPApp() {
             }
         }
     }
+    val activeScene = scene.takeIf { sceneLayers.containsKey(it) } ?: "Gameplay"
+    LaunchedEffect(activeScene) { if (scene != activeScene) scene = activeScene }
     var pendingImageLayerId by remember { mutableIntStateOf(-1) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -149,7 +152,7 @@ private fun XPApp() {
             "${item.id},${item.name},${item.detail},${item.kind},${item.visible},${item.opacity},${item.scale},${item.x},${item.y},${item.imageUri}"
         }
     }
-    LaunchedEffect(persistenceKey, liveTitle, category, scene, canvasFormat) {
+    LaunchedEffect(persistenceKey, liveTitle, category, activeScene, canvasFormat) {
         val root = org.json.JSONObject()
         sceneLayers.forEach { (sceneName, items) ->
             val array = org.json.JSONArray()
@@ -164,9 +167,9 @@ private fun XPApp() {
         }
         preferences.edit().putString("scene_layers", root.toString())
             .putString("stream_title", liveTitle).putString("category", category)
-            .putString("active_scene", scene).putString("canvas_format", canvasFormat).apply()
+            .putString("active_scene", activeScene).putString("canvas_format", canvasFormat).apply()
     }
-    val layers = sceneLayers.getValue(scene)
+    val layers = sceneLayers.getValue(activeScene)
     LaunchedEffect(scene) {
         if (layers.none { it.id == selectedLayer }) selectedLayer = layers.firstOrNull()?.id ?: -1
     }
@@ -185,6 +188,15 @@ private fun XPApp() {
         layers.add(copy)
         selectedLayer = copy.id
     }
+    fun createScene(name: String) {
+        val cleanName = name.trim().replace("\\n", " ").take(24)
+        if (cleanName.isBlank() || sceneLayers.containsKey(cleanName)) return
+        val starter = mutableStateListOf(LayerItem(nextId++, "Scene title", "Custom scene title", Icons.Outlined.TextFields))
+        sceneLayers[cleanName] = starter
+        scene = cleanName
+        selectedLayer = starter.first().id
+        tab = Tab.STUDIO
+    }
     Scaffold(
         containerColor = Bg,
         bottomBar = {
@@ -197,13 +209,13 @@ private fun XPApp() {
         }
     ) { padding ->
         when (tab) {
-            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, category, scene, layers, canvasRatio, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
+            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, category, activeScene, layers, canvasRatio, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
             Tab.STUDIO -> StudioScreen(
                 Modifier.padding(padding), liveTitle, { liveTitle = it }, category, { category = it },
-                scene, { nextScene ->
+                activeScene, sceneLayers.keys.toList(), { nextScene ->
                     scene = nextScene
                     selectedLayer = sceneLayers[nextScene]?.firstOrNull()?.id ?: -1
-                }, layers, selectedLayer, { selectedLayer = it }, { duplicateLayer(it) }, canvasFormat, { canvasFormat = it },
+                }, layers, selectedLayer, { selectedLayer = it }, { duplicateLayer(it) }, canvasFormat, { canvasFormat = it }, { createScene(it) },
                 { addLayer(it, "Custom overlay", Icons.Outlined.TextFields, LayerKind.TEXT) }, { tab = Tab.OVERLAYS }
             )
             Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }, {
@@ -318,11 +330,13 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String
 @Composable
 private fun StudioScreen(
     modifier: Modifier, title: String, onTitle: (String) -> Unit, category: String, onCategory: (String) -> Unit,
-    scene: String, onScene: (String) -> Unit, layers: SnapshotStateList<LayerItem>, selectedLayer: Int,
+    scene: String, sceneNames: List<String>, onScene: (String) -> Unit, layers: SnapshotStateList<LayerItem>, selectedLayer: Int,
     onSelectLayer: (Int) -> Unit, duplicateLayer: (Int) -> Unit, canvasFormat: String, onCanvasFormat: (String) -> Unit,
-    addText: (String) -> Unit, openOverlays: () -> Unit
+    onCreateScene: (String) -> Unit, addText: (String) -> Unit, openOverlays: () -> Unit
 ) {
     val canvasRatio = if (canvasFormat == "Landscape 16:9") 16f / 9f else 9f / 16f
+    var showAddSceneDialog by remember { mutableStateOf(false) }
+    var sceneDraft by remember { mutableStateOf("") }
     fun moveLayer(layerId: Int, direction: Int) {
         val from = layers.indexOfFirst { it.id == layerId }
         val to = from + direction
@@ -349,12 +363,13 @@ private fun StudioScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Spacer(Modifier.weight(1f))
-                Text("4 PRESETS", color = Muted, fontSize = 9.sp)
+                Text("${sceneNames.size} SCENES", color = Muted, fontSize = 9.sp)
+                TextButton(onClick = { showAddSceneDialog = true }) { Icon(Icons.Outlined.Add, null, modifier = Modifier.size(15.dp)); Text("New scene", fontSize = 10.sp) }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("Starting", "Gameplay", "BRB", "Ending").forEach { name -> SceneChip(name, scene == name) { onScene(name) } }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                sceneNames.forEach { name -> SceneChip(name, scene == name) { onScene(name) } }
             }
         }
         item {
@@ -416,6 +431,15 @@ private fun StudioScreen(
                 }
             }
         }
+    }
+    if (showAddSceneDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddSceneDialog = false },
+            title = { Text("Create a scene") },
+            text = { OutlinedTextField(value = sceneDraft, onValueChange = { sceneDraft = it }, label = { Text("Scene name") }, singleLine = true, colors = fieldColors()) },
+            confirmButton = { TextButton(onClick = { onCreateScene(sceneDraft); sceneDraft = ""; showAddSceneDialog = false }) { Text("Create") } },
+            dismissButton = { TextButton(onClick = { showAddSceneDialog = false }) { Text("Cancel") } }
+        )
     }
 }
 
