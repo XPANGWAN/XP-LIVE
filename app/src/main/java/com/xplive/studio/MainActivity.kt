@@ -65,7 +65,7 @@ private fun XPApp() {
     var tab by remember { mutableStateOf(Tab.HOME) }
     var liveTitle by remember { mutableStateOf(preferences.getString("stream_title", "My next big stream") ?: "My next big stream") }
     var category by remember { mutableStateOf(preferences.getString("category", "Gaming") ?: "Gaming") }
-    var scene by remember { mutableStateOf(preferences.getString("active_scene", "Gameplay") ?: "Gameplay") }
+    var scene by remember { mutableStateOf((preferences.getString("active_scene", "Gameplay") ?: "Gameplay").takeIf { it in listOf("Starting", "Gameplay", "BRB", "Ending") } ?: "Gameplay") }
     var selectedLayer by remember { mutableIntStateOf(1) }
     var nextId by remember { mutableIntStateOf(13) }
     val sceneLayers = remember {
@@ -142,6 +142,9 @@ private fun XPApp() {
             .putString("active_scene", scene).apply()
     }
     val layers = sceneLayers.getValue(scene)
+    LaunchedEffect(scene) {
+        if (layers.none { it.id == selectedLayer }) selectedLayer = layers.firstOrNull()?.id ?: -1
+    }
     LaunchedEffect(sceneLayers.size) {
         nextId = maxOf(nextId, sceneLayers.values.flatMap { it }.maxOfOrNull { it.id + 1 } ?: 1)
     }
