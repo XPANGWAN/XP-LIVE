@@ -227,7 +227,7 @@ private fun StudioScreen(
                 StatusPill("EDIT MODE", Silver)
             }
         }
-        item { PreviewCanvas(scene, layers, title) }
+        item { PreviewCanvas(scene, layers, title, selectedLayer) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -381,7 +381,7 @@ private fun SettingsScreen(modifier: Modifier) {
 }
 
 @Composable
-private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String) {
+private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null) {
     val visibleLayers = layers.count { it.visible }
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(21.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))))) {
@@ -403,8 +403,20 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x332F3944)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Monitor, null, tint = Silver, modifier = Modifier.size(27.dp))
                 }
-                Text("YOUR CONTENT CANVAS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                Text("Video source not connected", color = Muted, fontSize = 10.sp)
+                val sceneHeadline = when (scene) {
+                    "Starting" -> "STREAM STARTING SOON"
+                    "BRB" -> "BE RIGHT BACK"
+                    "Ending" -> "THANKS FOR WATCHING"
+                    else -> "GAMEPLAY LAYOUT"
+                }
+                val sceneSubline = when (scene) {
+                    "Starting" -> "The show will begin shortly"
+                    "BRB" -> "We'll be back in a moment"
+                    "Ending" -> "See you in the next stream"
+                    else -> "Your console content goes here"
+                }
+                Text(sceneHeadline, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text(sceneSubline, color = Muted, fontSize = 10.sp)
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -419,15 +431,25 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
         }
         val anchors = listOf(Alignment.BottomStart, Alignment.TopStart, Alignment.TopEnd, Alignment.BottomEnd, Alignment.Center)
         layers.filter { it.visible }.forEachIndexed { index, layer ->
+            val isSelected = selectedLayer == layer.id
             Surface(
                 modifier = Modifier.align(anchors[index % anchors.size])
                     .padding(9.dp)
                     .offset(x = layer.x.dp, y = layer.y.dp)
                     .graphicsLayer { alpha = layer.opacity; scaleX = layer.scale; scaleY = layer.scale },
-                color = Color(0xDD090C10), shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, Color(0x667D8791))
+                color = if (isSelected) Color(0xEE252C33) else Color(0xDD090C10),
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) White else Color(0x667D8791))
             ) {
-                Text(layer.name, Modifier.padding(horizontal = 9.dp, vertical = 6.dp), color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(layer.icon, null, tint = Silver, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(layer.name, color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (isSelected) {
+                        Spacer(Modifier.width(5.dp))
+                        Icon(Icons.Outlined.OpenInFull, null, tint = White, modifier = Modifier.size(10.dp))
+                    }
+                }
             }
         }
     }
