@@ -335,57 +335,92 @@ private fun StudioScreen(
     onSelectLayer: (Int) -> Unit, duplicateLayer: (Int) -> Unit, canvasFormat: String, onCanvasFormat: (String) -> Unit,
     onCreateScene: (String) -> Unit, addText: (String) -> Unit, openOverlays: () -> Unit
 ) {
-    val canvasRatio = if (canvasFormat == "Landscape 16:9") 16f / 9f else 9f / 16f
-    var showAddSceneDialog by remember { mutableStateOf(false) }
-    var sceneDraft by remember { mutableStateOf("") }
-    fun moveLayer(layerId: Int, direction: Int) {
-        val from = layers.indexOfFirst { it.id == layerId }
+    val ratio = if (canvasFormat == "Landscape 16:9") 16f / 9f else 9f / 16f
+    var showCreate by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    fun move(id: Int, direction: Int) {
+        val from = layers.indexOfFirst { it.id == id }
         val to = from + direction
         if (from >= 0 && to in layers.indices) {
-            val moving = layers.removeAt(from)
-            layers.add(to, moving)
+            val item = layers.removeAt(from)
+            layers.add(to, item)
         }
     }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+    val active = layers.firstOrNull { it.id == selectedLayer }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Studio editor", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("Design your broadcast layout", color = Muted, fontSize = 12.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("CREATOR WORKSPACE", color = Silver, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("Studio", color = White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Build the visual identity of your live.", color = Muted, fontSize = 11.sp)
                 }
-                StatusPill("EDIT MODE", Silver)
+                StatusPill("DRAFT MODE", Green)
             }
         }
-        item { PreviewCanvas(scene, layers, title, selectedLayer, category, onSelectLayer, { id, dx, dy ->
-            val index = layers.indexOfFirst { it.id == id }
-            if (index >= 0) layers[index] = layers[index].copy(x = (layers[index].x + dx).coerceIn(-100f, 100f), y = (layers[index].y + dy).coerceIn(-100f, 100f))
-        }, canvasRatio) }
+        item {
+            Card(shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("CANVAS PREVIEW", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text("Select and drag elements to arrange them", color = Muted, fontSize = 9.sp)
+                        }
+                        StatusPill("EDITOR", Silver)
+                    }
+                    PreviewCanvas(scene, layers, title, selectedLayer, category, onSelectLayer, { id, dx, dy ->
+                        val index = layers.indexOfFirst { it.id == id }
+                        if (index >= 0) layers[index] = layers[index].copy(x = (layers[index].x + dx).coerceIn(-100f, 100f), y = (layers[index].y + dy).coerceIn(-100f, 100f))
+                    }, ratio)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(layers.count { it.visible }.toString() + " VISIBLE ELEMENTS", color = Silver, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (ratio < 1f) "PORTRAIT · 9:16" else "LANDSCAPE · 16:9", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                Spacer(Modifier.weight(1f))
-                Text("${sceneNames.size} SCENES", color = Muted, fontSize = 9.sp)
-                TextButton(onClick = { showAddSceneDialog = true }) { Icon(Icons.Outlined.Add, null, modifier = Modifier.size(15.dp)); Text("New scene", fontSize = 10.sp) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("SCENES", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Switch between your stream moments", color = Muted, fontSize = 10.sp)
+                }
+                Button(onClick = { showCreate = true }, shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Bg)) {
+                    Icon(Icons.Outlined.Add, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("NEW SCENE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
         }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 sceneNames.forEach { name -> SceneChip(name, scene == name) { onScene(name) } }
             }
         }
         item {
-            SectionCard("CANVAS FORMAT", "Choose the layout for your broadcast platform.") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceChip("Portrait 9:16", canvasFormat == "Portrait 9:16") { onCanvasFormat("Portrait 9:16") }
-                    ChoiceChip("Landscape 16:9", canvasFormat == "Landscape 16:9") { onCanvasFormat("Landscape 16:9") }
+            SectionCard("CANVAS FORMAT", "Choose the shape for your destination.") {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Panel2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (canvasFormat == "Portrait 9:16") Panel3 else Color.Transparent).clickable { onCanvasFormat("Portrait 9:16") }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Smartphone, null, tint = if (canvasFormat == "Portrait 9:16") White else Muted, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("9:16 Portrait", color = if (canvasFormat == "Portrait 9:16") White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (canvasFormat == "Landscape 16:9") Panel3 else Color.Transparent).clickable { onCanvasFormat("Landscape 16:9") }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Tv, null, tint = if (canvasFormat == "Landscape 16:9") White else Muted, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("16:9 Landscape", color = if (canvasFormat == "Landscape 16:9") White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
         item {
-            SectionCard("LIVE SESSION", "The details shown in your stream.") {
-                OutlinedTextField(value = title, onValueChange = onTitle, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Stream title") }, placeholder = { Text("Name your live session") }, singleLine = true,
-                    shape = RoundedCornerShape(14.dp), colors = fieldColors())
+            SectionCard("LIVE DETAILS", "Set the information for this broadcast.") {
+                OutlinedTextField(value = title, onValueChange = onTitle, modifier = Modifier.fillMaxWidth(), label = { Text("Stream title") }, placeholder = { Text("Give your live a title") }, singleLine = true, shape = RoundedCornerShape(13.dp), colors = fieldColors())
                 Text("CONTENT CATEGORY", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("Gaming", "Chat", "Other").forEach { ChoiceChip(it, category == it) { onCategory(it) } }
@@ -394,14 +429,26 @@ private fun StudioScreen(
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("LAYERS", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("${layers.size} elements in this scene", color = Muted, fontSize = 11.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("LAYERS", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(layers.size.toString() + " elements · " + layers.count { it.visible } + " visible", color = Muted, fontSize = 10.sp)
                 }
-                OutlinedButton(onClick = openOverlays, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)) {
-                    Icon(Icons.Outlined.Add, null, modifier = Modifier.size(16.dp))
+                Button(onClick = openOverlays, shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Bg)) {
+                    Icon(Icons.Outlined.Add, null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Add layer", fontSize = 11.sp)
+                    Text("Add element", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (layers.isEmpty()) {
+            item {
+                Surface(Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Stroke)) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(Icons.Outlined.Layers, null, tint = Silver, modifier = Modifier.size(27.dp))
+                        Text("Your scene is empty", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Add text, artwork or a panel to start designing.", color = Muted, fontSize = 10.sp)
+                        TextButton(onClick = openOverlays) { Text("Browse elements") }
+                    }
                 }
             }
         }
@@ -412,38 +459,33 @@ private fun StudioScreen(
             }, {
                 layers.removeAll { it.id == layer.id }
                 if (selectedLayer == layer.id) onSelectLayer(layers.firstOrNull()?.id ?: -1)
-            }, { moveLayer(layer.id, -1) }, { moveLayer(layer.id, 1) }, { duplicateLayer(layer.id) })
+            }, { move(layer.id, -1) }, { move(layer.id, 1) }, { duplicateLayer(layer.id) })
         }
         item {
-            val activeLayer = layers.firstOrNull { it.id == selectedLayer }
-            if (activeLayer != null) {
-                LayerPropertiesCard(activeLayer) { changed ->
+            if (active != null) {
+                LayerPropertiesCard(active) { changed ->
                     val index = layers.indexOfFirst { it.id == changed.id }
                     if (index >= 0) layers[index] = changed
                 }
             }
         }
         item {
-            Surface(color = Panel, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Stroke)) {
+            Surface(color = Panel2, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Stroke)) {
                 Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Info, null, tint = Muted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Info, null, tint = Silver, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(9.dp))
-                    Text("This is a design canvas. Video capture and broadcast engine are intentionally not connected yet.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("Design workspace only. Video capture and broadcast controls will be integrated after the interface is finalized.", color = Muted, fontSize = 9.sp, lineHeight = 14.sp)
                 }
             }
         }
     }
-    if (showAddSceneDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddSceneDialog = false },
-            title = { Text("Create a scene") },
-            text = { OutlinedTextField(value = sceneDraft, onValueChange = { sceneDraft = it }, label = { Text("Scene name") }, singleLine = true, colors = fieldColors()) },
-            confirmButton = { TextButton(onClick = { onCreateScene(sceneDraft); sceneDraft = ""; showAddSceneDialog = false }) { Text("Create") } },
-            dismissButton = { TextButton(onClick = { showAddSceneDialog = false }) { Text("Cancel") } }
-        )
+    if (showCreate) {
+        AlertDialog(onDismissRequest = { showCreate = false }, title = { Text("Create a scene") },
+            text = { OutlinedTextField(value = draft, onValueChange = { draft = it }, label = { Text("Scene name") }, singleLine = true, colors = fieldColors()) },
+            confirmButton = { TextButton(onClick = { onCreateScene(draft); draft = ""; showCreate = false }) { Text("Create") } },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } })
     }
 }
-
 @Composable
 private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit) {
     SectionCard("LAYER PROPERTIES", "Fine-tune the selected element.") {
