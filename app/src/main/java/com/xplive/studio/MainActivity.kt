@@ -291,6 +291,7 @@ private fun StudioScreen(
     onSelectLayer: (Int) -> Unit, canvasFormat: String, onCanvasFormat: (String) -> Unit,
     addText: (String) -> Unit, openOverlays: () -> Unit
 ) {
+    val canvasRatio = if (canvasFormat == "Landscape 16:9") 16f / 9f else 9f / 16f
     fun moveLayer(layerId: Int, direction: Int) {
         val from = layers.indexOfFirst { it.id == layerId }
         val to = from + direction
