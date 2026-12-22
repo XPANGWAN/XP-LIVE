@@ -392,8 +392,14 @@ private fun SettingsScreen(modifier: Modifier) {
 @Composable
 private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming") {
     val visibleLayers = layers.count { it.visible }
+    val canvasColors = when (scene) {
+        "Starting" -> listOf(Color(0xFF29313A), Color(0xFF151B22), Color(0xFF080A0D))
+        "BRB" -> listOf(Color(0xFF34302B), Color(0xFF191715), Color(0xFF090909))
+        "Ending" -> listOf(Color(0xFF292D35), Color(0xFF171A20), Color(0xFF08090B))
+        else -> listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))
+    }
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(21.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))))) {
+        .background(Brush.linearGradient(canvasColors))) {
         Column(Modifier.fillMaxSize().padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = Color(0xAA090C10), shape = RoundedCornerShape(8.dp)) {
