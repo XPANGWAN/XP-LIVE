@@ -178,6 +178,13 @@ private fun XPApp() {
         selectedLayer = layers.last().id
         tab = Tab.STUDIO
     }
+    fun duplicateLayer(layerId: Int) {
+        val original = layers.firstOrNull { it.id == layerId } ?: return
+        val copy = original.copy(id = nextId++, name = "${original.name} copy",
+            x = (original.x + 12f).coerceIn(-100f, 100f), y = (original.y + 12f).coerceIn(-100f, 100f))
+        layers.add(copy)
+        selectedLayer = copy.id
+    }
     Scaffold(
         containerColor = Bg,
         bottomBar = {
@@ -196,7 +203,7 @@ private fun XPApp() {
                 scene, { nextScene ->
                     scene = nextScene
                     selectedLayer = sceneLayers[nextScene]?.firstOrNull()?.id ?: -1
-                }, layers, selectedLayer, { selectedLayer = it }, canvasFormat, { canvasFormat = it },
+                }, layers, selectedLayer, { selectedLayer = it }, { duplicateLayer(it) }, canvasFormat, { canvasFormat = it },
                 { addLayer(it, "Custom overlay", Icons.Outlined.TextFields, LayerKind.TEXT) }, { tab = Tab.OVERLAYS }
             )
             Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }, {
@@ -312,7 +319,7 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String
 private fun StudioScreen(
     modifier: Modifier, title: String, onTitle: (String) -> Unit, category: String, onCategory: (String) -> Unit,
     scene: String, onScene: (String) -> Unit, layers: SnapshotStateList<LayerItem>, selectedLayer: Int,
-    onSelectLayer: (Int) -> Unit, canvasFormat: String, onCanvasFormat: (String) -> Unit,
+    onSelectLayer: (Int) -> Unit, duplicateLayer: (Int) -> Unit, canvasFormat: String, onCanvasFormat: (String) -> Unit,
     addText: (String) -> Unit, openOverlays: () -> Unit
 ) {
     val canvasRatio = if (canvasFormat == "Landscape 16:9") 16f / 9f else 9f / 16f
@@ -389,7 +396,7 @@ private fun StudioScreen(
             }, {
                 layers.removeAll { it.id == layer.id }
                 if (selectedLayer == layer.id) onSelectLayer(layers.firstOrNull()?.id ?: -1)
-            }, { moveLayer(layer.id, -1) }, { moveLayer(layer.id, 1) })
+            }, { moveLayer(layer.id, -1) }, { moveLayer(layer.id, 1) }, { duplicateLayer(layer.id) })
         }
         item {
             val activeLayer = layers.firstOrNull { it.id == selectedLayer }
@@ -656,7 +663,7 @@ private fun LayerPreview(layer: LayerItem) {
 private fun LayerRow(
     layer: LayerItem, selected: Boolean, onSelect: () -> Unit,
     onToggle: (() -> Unit)?, onDelete: (() -> Unit)?,
-    onMoveUp: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null
+    onMoveUp: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null, onDuplicate: (() -> Unit)? = null
 ) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = onSelect), color = if (selected) Panel3 else Panel,
         shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, if (selected) Silver.copy(alpha = 0.55f) else Stroke)) {
@@ -671,6 +678,9 @@ private fun LayerRow(
             }
             if (onToggle != null) IconButton(onClick = onToggle, modifier = Modifier.size(34.dp)) {
                 Icon(if (layer.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, tint = if (layer.visible) Silver else Muted, modifier = Modifier.size(17.dp))
+            }
+            if (onDuplicate != null) IconButton(onClick = onDuplicate, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Outlined.ContentCopy, null, tint = Silver, modifier = Modifier.size(15.dp))
             }
             if (onMoveUp != null) IconButton(onClick = onMoveUp, modifier = Modifier.size(30.dp)) {
                 Icon(Icons.Outlined.ArrowUpward, null, tint = Silver, modifier = Modifier.size(15.dp))
