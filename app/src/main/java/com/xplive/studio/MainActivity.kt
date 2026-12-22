@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,16 +60,18 @@ private data class LayerItem(val id: Int, val name: String, val detail: String, 
 
 @Composable
 private fun XPApp() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("xp_live_studio", android.content.Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(Tab.HOME) }
-    var liveTitle by remember { mutableStateOf("My next big stream") }
-    var category by remember { mutableStateOf("Gaming") }
-    var scene by remember { mutableStateOf("Gameplay") }
+    var liveTitle by remember { mutableStateOf(preferences.getString("stream_title", "My next big stream") ?: "My next big stream") }
+    var category by remember { mutableStateOf(preferences.getString("category", "Gaming") ?: "Gaming") }
+    var scene by remember { mutableStateOf(preferences.getString("active_scene", "Gameplay") ?: "Gameplay") }
     var selectedLayer by remember { mutableIntStateOf(1) }
     var nextId by remember { mutableIntStateOf(13) }
     val sceneLayers = remember {
         mutableStateMapOf(
             "Starting" to mutableStateListOf(
-                LayerItem(1, "Starting soon", "Countdown title", Icons.Outlined.Timer),
+                LayerItem(1, "Starting soon", "Countdown title", Icons.Outlined.Timer, LayerKind.WIDGET),
                 LayerItem(2, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome, LayerKind.BRAND),
                 LayerItem(3, "Social handle", "Social identity", Icons.Outlined.AlternateEmail)
             ),
@@ -86,9 +89,62 @@ private fun XPApp() {
                 LayerItem(10, "Follow for more", "Call to action", Icons.Outlined.NotificationsNone),
                 LayerItem(11, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome, LayerKind.BRAND)
             )
-        )
+        ).apply {
+            val saved = preferences.getString("scene_layers", null)
+            if (!saved.isNullOrBlank()) runCatching {
+                val root = org.json.JSONObject(saved)
+                listOf("Starting", "Gameplay", "BRB", "Ending").forEach { sceneName ->
+                    val array = root.optJSONArray(sceneName) ?: return@forEach
+                    val restored = mutableStateListOf<LayerItem>()
+                    for (index in 0 until array.length()) {
+                        val item = array.optJSONObject(index) ?: continue
+                        val kind = runCatching { LayerKind.valueOf(item.optString("kind", "TEXT")) }.getOrDefault(LayerKind.TEXT)
+                        val icon = when (kind) {
+                            LayerKind.TEXT -> Icons.Outlined.TextFields
+                            LayerKind.BRAND -> Icons.Outlined.AutoAwesome
+                            LayerKind.IMAGE -> Icons.Outlined.Image
+                            LayerKind.CHAT -> Icons.Outlined.ChatBubbleOutline
+                            LayerKind.WIDGET -> Icons.Outlined.Widgets
+                            LayerKind.ALERT -> Icons.Outlined.NotificationsNone
+                        }
+                        restored.add(LayerItem(
+                            item.optInt("id"), item.optString("name"), item.optString("detail"), icon, kind,
+                            item.optBoolean("visible", true), item.optDouble("opacity", 1.0).toFloat(),
+                            item.optDouble("scale", 1.0).toFloat(), item.optDouble("x", 0.0).toFloat(),
+                            item.optDouble("y", 0.0).toFloat()
+                        ))
+                    }
+                    this[sceneName] = restored
+                }
+            }
+        }
+    }
+    val persistenceKey = sceneLayers.entries.joinToString("|") { (sceneName, items) ->
+        sceneName + ":" + items.joinToString(";") { item ->
+            "${item.id},${item.name},${item.detail},${item.kind},${item.visible},${item.opacity},${item.scale},${item.x},${item.y}"
+        }
+    }
+    LaunchedEffect(persistenceKey, liveTitle, category, scene) {
+        val root = org.json.JSONObject()
+        sceneLayers.forEach { (sceneName, items) ->
+            val array = org.json.JSONArray()
+            items.forEach { item ->
+                array.put(org.json.JSONObject().apply {
+                    put("id", item.id); put("name", item.name); put("detail", item.detail)
+                    put("kind", item.kind.name); put("visible", item.visible); put("opacity", item.opacity)
+                    put("scale", item.scale); put("x", item.x); put("y", item.y)
+                })
+            }
+            root.put(sceneName, array)
+        }
+        preferences.edit().putString("scene_layers", root.toString())
+            .putString("stream_title", liveTitle).putString("category", category)
+            .putString("active_scene", scene).apply()
     }
     val layers = sceneLayers.getValue(scene)
+    LaunchedEffect(sceneLayers.size) {
+        nextId = maxOf(nextId, sceneLayers.values.flatMap { it }.maxOfOrNull { it.id + 1 } ?: 1)
+    }
     fun addLayer(name: String, detail: String, icon: ImageVector, kind: LayerKind = LayerKind.TEXT) {
         layers.add(LayerItem(nextId++, name, detail, icon, kind))
         selectedLayer = layers.last().id
