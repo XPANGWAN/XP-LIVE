@@ -204,7 +204,6 @@ private fun XPApp() {
             NavigationBar(containerColor = Color(0xFF0E1114), contentColor = White, tonalElevation = 0.dp) {
                 NavigationBarItem(tab == Tab.HOME, { tab = Tab.HOME }, icon = { Icon(Icons.Outlined.Home, null) }, label = { Text("Home") })
                 NavigationBarItem(tab == Tab.STUDIO, { tab = Tab.STUDIO }, icon = { Icon(Icons.Outlined.LiveTv, null) }, label = { Text("Studio") })
-                NavigationBarItem(tab == Tab.OVERLAYS, { tab = Tab.OVERLAYS }, icon = { Icon(Icons.Outlined.Layers, null) }, label = { Text("Overlays") })
                 NavigationBarItem(tab == Tab.SETTINGS, { tab = Tab.SETTINGS }, icon = { Icon(Icons.Outlined.Settings, null) }, label = { Text("Settings") })
             }
         }
@@ -219,21 +218,26 @@ private fun XPApp() {
                 }, layers, selectedLayer, { selectedLayer = it }, { duplicateLayer(it) }, canvasFormat, { canvasFormat = it }, { createScene(it) },
                 { addLayer(it, "Custom overlay", Icons.Outlined.TextFields, LayerKind.TEXT) }, { tab = Tab.OVERLAYS }
             )
-            Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }, {
-                pendingImageLayerId = nextId
-                addLayer("Image asset", "Imported artwork", Icons.Outlined.Image, LayerKind.IMAGE)
-                imagePicker.launch(arrayOf("image/*"))
-            }) { name, kind ->
-                val icon = when (kind) {
-                    LayerKind.TEXT -> Icons.Outlined.TextFields
-                    LayerKind.BRAND -> Icons.Outlined.AutoAwesome
-                    LayerKind.IMAGE -> Icons.Outlined.Image
-                    LayerKind.CHAT -> Icons.Outlined.ChatBubbleOutline
-                    LayerKind.WIDGET -> Icons.Outlined.Widgets
-                    LayerKind.ALERT -> Icons.Outlined.NotificationsNone
+            Tab.OVERLAYS -> OverlaysScreen(
+                Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it },
+                {
+                    pendingImageLayerId = nextId
+                    addLayer("Image asset", "Imported artwork", Icons.Outlined.Image, LayerKind.IMAGE)
+                    imagePicker.launch(arrayOf("image/*"))
+                },
+                onBack = { tab = Tab.STUDIO },
+                addLayer = { name, kind ->
+                    val icon = when (kind) {
+                        LayerKind.TEXT -> Icons.Outlined.TextFields
+                        LayerKind.BRAND -> Icons.Outlined.AutoAwesome
+                        LayerKind.IMAGE -> Icons.Outlined.Image
+                        LayerKind.CHAT -> Icons.Outlined.ChatBubbleOutline
+                        LayerKind.WIDGET -> Icons.Outlined.Widgets
+                        LayerKind.ALERT -> Icons.Outlined.NotificationsNone
+                    }
+                    addLayer(name, "Custom overlay", icon, kind)
                 }
-                addLayer(name, "Custom overlay", icon, kind)
-            }
+            )
             Tab.SETTINGS -> SettingsScreen(Modifier.padding(padding), canvasFormat)
         }
     }
@@ -513,12 +517,18 @@ private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit)
 }
 
 @Composable
-private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerItem>, selectedLayer: Int, onSelect: (Int) -> Unit, pickImage: () -> Unit, addLayer: (String, LayerKind) -> Unit) {
+private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerItem>, selectedLayer: Int, onSelect: (Int) -> Unit, pickImage: () -> Unit, onBack: () -> Unit, addLayer: (String, LayerKind) -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Overlay library", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                Text("Build a visual identity that feels like yours.", color = Muted, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.ArrowBack, null, tint = White)
+                }
+                Spacer(Modifier.width(5.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("ELEMENT LIBRARY", color = Silver, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("Add to your scene", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         item {
