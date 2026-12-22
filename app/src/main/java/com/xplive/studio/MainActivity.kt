@@ -217,6 +217,14 @@ private fun StudioScreen(
     scene: String, onScene: (String) -> Unit, layers: SnapshotStateList<LayerItem>, selectedLayer: Int,
     onSelectLayer: (Int) -> Unit, addText: (String) -> Unit, openOverlays: () -> Unit
 ) {
+    fun moveLayer(layerId: Int, direction: Int) {
+        val from = layers.indexOfFirst { it.id == layerId }
+        val to = from + direction
+        if (from >= 0 && to in layers.indices) {
+            val moving = layers.removeAt(from)
+            layers.add(to, moving)
+        }
+    }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -268,7 +276,8 @@ private fun StudioScreen(
             LayerRow(layer, selectedLayer == layer.id, { onSelectLayer(layer.id) }, {
                 val index = layers.indexOfFirst { it.id == layer.id }
                 if (index >= 0) layers[index] = layers[index].copy(visible = !layers[index].visible)
-            }, { layers.removeAll { it.id == layer.id } })
+            }, { layers.removeAll { it.id == layer.id } },
+                { moveLayer(layer.id, -1) }, { moveLayer(layer.id, 1) })
         }
         item {
             val activeLayer = layers.firstOrNull { it.id == selectedLayer }
@@ -456,7 +465,11 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
 }
 
 @Composable
-private fun LayerRow(layer: LayerItem, selected: Boolean, onSelect: () -> Unit, onToggle: (() -> Unit)?, onDelete: (() -> Unit)?) {
+private fun LayerRow(
+    layer: LayerItem, selected: Boolean, onSelect: () -> Unit,
+    onToggle: (() -> Unit)?, onDelete: (() -> Unit)?,
+    onMoveUp: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null
+) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = onSelect), color = if (selected) Panel3 else Panel,
         shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, if (selected) Silver.copy(alpha = 0.55f) else Stroke)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -470,6 +483,12 @@ private fun LayerRow(layer: LayerItem, selected: Boolean, onSelect: () -> Unit, 
             }
             if (onToggle != null) IconButton(onClick = onToggle, modifier = Modifier.size(34.dp)) {
                 Icon(if (layer.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, tint = if (layer.visible) Silver else Muted, modifier = Modifier.size(17.dp))
+            }
+            if (onMoveUp != null) IconButton(onClick = onMoveUp, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Outlined.ArrowUpward, null, tint = Silver, modifier = Modifier.size(15.dp))
+            }
+            if (onMoveDown != null) IconButton(onClick = onMoveDown, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Outlined.ArrowDownward, null, tint = Silver, modifier = Modifier.size(15.dp))
             }
             if (onDelete != null) IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Outlined.DeleteOutline, null, tint = Muted, modifier = Modifier.size(17.dp))
