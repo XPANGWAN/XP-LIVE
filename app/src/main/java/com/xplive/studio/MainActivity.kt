@@ -68,6 +68,8 @@ private fun XPApp() {
     var tab by remember { mutableStateOf(Tab.HOME) }
     var liveTitle by remember { mutableStateOf(preferences.getString("stream_title", "My next big stream") ?: "My next big stream") }
     var category by remember { mutableStateOf(preferences.getString("category", "Gaming") ?: "Gaming") }
+    var canvasFormat by remember { mutableStateOf(preferences.getString("canvas_format", "Portrait 9:16") ?: "Portrait 9:16") }
+    val canvasRatio = if (canvasFormat == "Landscape 16:9") 16f / 9f else 9f / 16f
     var scene by remember { mutableStateOf((preferences.getString("active_scene", "Gameplay") ?: "Gameplay").takeIf { it in listOf("Starting", "Gameplay", "BRB", "Ending") } ?: "Gameplay") }
     var selectedLayer by remember { mutableIntStateOf(1) }
     var nextId by remember { mutableIntStateOf(13) }
@@ -142,7 +144,7 @@ private fun XPApp() {
         }
         preferences.edit().putString("scene_layers", root.toString())
             .putString("stream_title", liveTitle).putString("category", category)
-            .putString("active_scene", scene).apply()
+            .putString("active_scene", scene).putString("canvas_format", canvasFormat).apply()
     }
     val layers = sceneLayers.getValue(scene)
     LaunchedEffect(scene) {
@@ -174,7 +176,7 @@ private fun XPApp() {
                 scene, { nextScene ->
                     scene = nextScene
                     selectedLayer = sceneLayers[nextScene]?.firstOrNull()?.id ?: -1
-                }, layers, selectedLayer, { selectedLayer = it },
+                }, layers, selectedLayer, { selectedLayer = it }, canvasFormat, { canvasFormat = it },
                 { addLayer(it, "Custom overlay", Icons.Outlined.TextFields, LayerKind.TEXT) }, { tab = Tab.OVERLAYS }
             )
             Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }) { name, kind ->
@@ -286,7 +288,8 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String
 private fun StudioScreen(
     modifier: Modifier, title: String, onTitle: (String) -> Unit, category: String, onCategory: (String) -> Unit,
     scene: String, onScene: (String) -> Unit, layers: SnapshotStateList<LayerItem>, selectedLayer: Int,
-    onSelectLayer: (Int) -> Unit, addText: (String) -> Unit, openOverlays: () -> Unit
+    onSelectLayer: (Int) -> Unit, canvasFormat: String, onCanvasFormat: (String) -> Unit,
+    addText: (String) -> Unit, openOverlays: () -> Unit
 ) {
     fun moveLayer(layerId: Int, direction: Int) {
         val from = layers.indexOfFirst { it.id == layerId }
@@ -306,10 +309,10 @@ private fun StudioScreen(
                 StatusPill("EDIT MODE", Silver)
             }
         }
-        item { PreviewCanvas(scene, layers, title, selectedLayer, category, onSelectLayer) { id, dx, dy ->
+        item { PreviewCanvas(scene, layers, title, selectedLayer, category, onSelectLayer, { id, dx, dy ->
             val index = layers.indexOfFirst { it.id == id }
             if (index >= 0) layers[index] = layers[index].copy(x = (layers[index].x + dx).coerceIn(-100f, 100f), y = (layers[index].y + dy).coerceIn(-100f, 100f))
-        } }
+        }, canvasRatio) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -320,6 +323,14 @@ private fun StudioScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Starting", "Gameplay", "BRB", "Ending").forEach { name -> SceneChip(name, scene == name) { onScene(name) } }
+            }
+        }
+        item {
+            SectionCard("CANVAS FORMAT", "Choose the layout for your broadcast platform.") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChoiceChip("Portrait 9:16", canvasFormat == "Portrait 9:16") { onCanvasFormat("Portrait 9:16") }
+                    ChoiceChip("Landscape 16:9", canvasFormat == "Landscape 16:9") { onCanvasFormat("Landscape 16:9") }
+                }
             }
         }
         item {
@@ -474,7 +485,7 @@ private fun SettingsScreen(modifier: Modifier) {
 }
 
 @Composable
-private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming", onSelectLayer: ((Int) -> Unit)? = null, onMoveLayer: ((Int, Float, Float) -> Unit)? = null) {
+private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming", onSelectLayer: ((Int) -> Unit)? = null, onMoveLayer: ((Int, Float, Float) -> Unit)? = null, canvasRatio: Float = 16f / 9f) {
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val visibleLayers = layers.count { it.visible }
     val canvasColors = when (scene) {
@@ -483,7 +494,7 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
         "Ending" -> listOf(Color(0xFF292D35), Color(0xFF171A20), Color(0xFF08090B))
         else -> listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(21.dp))
+    Box(Modifier.fillMaxWidth().aspectRatio(canvasRatio).clip(RoundedCornerShape(21.dp))
         .background(Brush.linearGradient(canvasColors))) {
         Column(Modifier.fillMaxSize().padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
