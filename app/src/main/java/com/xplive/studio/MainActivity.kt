@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab { HOME, STUDIO, OVERLAYS, SETTINGS }
-private data class LayerItem(val id: Int, val name: String, val detail: String, val icon: ImageVector, val visible: Boolean = true)
+private data class LayerItem(val id: Int, val name: String, val detail: String, val icon: ImageVector, val visible: Boolean = true, val opacity: Float = 1f, val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f)
 
 @Composable
 private fun XPApp() {
@@ -250,6 +250,15 @@ private fun StudioScreen(
             }, { layers.removeAll { it.id == layer.id } })
         }
         item {
+            val activeLayer = layers.firstOrNull { it.id == selectedLayer }
+            if (activeLayer != null) {
+                LayerPropertiesCard(activeLayer) { changed ->
+                    val index = layers.indexOfFirst { it.id == changed.id }
+                    if (index >= 0) layers[index] = changed
+                }
+            }
+        }
+        item {
             Surface(color = Panel, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Stroke)) {
                 Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Info, null, tint = Muted, modifier = Modifier.size(18.dp))
@@ -258,6 +267,21 @@ private fun StudioScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit) {
+    SectionCard("LAYER PROPERTIES", "Fine-tune the selected element.") {
+        Text("OPACITY  ${(layer.opacity * 100).toInt()}%", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Slider(value = layer.opacity, onValueChange = { onChange(layer.copy(opacity = it)) }, valueRange = 0f..1f)
+        Text("SIZE  ${(layer.scale * 100).toInt()}%", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Slider(value = layer.scale, onValueChange = { onChange(layer.copy(scale = it)) }, valueRange = 0.5f..1.8f)
+        Text("HORIZONTAL POSITION  ${layer.x.toInt()}", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Slider(value = layer.x, onValueChange = { onChange(layer.copy(x = it)) }, valueRange = -100f..100f)
+        Text("VERTICAL POSITION  ${layer.y.toInt()}", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Slider(value = layer.y, onValueChange = { onChange(layer.copy(y = it)) }, valueRange = -100f..100f)
+        Text("These values are stored in the editor state. Visual rendering of each layer will be completed in the next interface pass.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
