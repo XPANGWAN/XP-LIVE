@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,7 +88,7 @@ private fun XPApp() {
         }
     ) { padding ->
         when (tab) {
-            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, scene, layers.size, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
+            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, scene, layers, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
             Tab.STUDIO -> StudioScreen(
                 Modifier.padding(padding), liveTitle, { liveTitle = it }, category, { category = it },
                 scene, { scene = it }, layers, selectedLayer, { selectedLayer = it },
@@ -102,7 +103,7 @@ private fun XPApp() {
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, streamTitle: String, scene: String, layerCount: Int, openStudio: () -> Unit, openOverlays: () -> Unit) {
+private fun HomeScreen(modifier: Modifier, streamTitle: String, scene: String, layers: SnapshotStateList<LayerItem>, openStudio: () -> Unit, openOverlays: () -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,7 +152,7 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, scene: String, l
         item { SectionHeading("WORKSPACE", "Your current production setup") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                MetricCard(Modifier.weight(1f), Icons.Outlined.Layers, layerCount.toString(), "Overlay layers")
+                MetricCard(Modifier.weight(1f), Icons.Outlined.Layers, layers.size.toString(), "Overlay layers")
                 MetricCard(Modifier.weight(1f), Icons.Outlined.Movie, "04", "Scene presets")
                 MetricCard(Modifier.weight(1f), Icons.Outlined.Cast, "—", "Video source")
             }
@@ -160,7 +161,7 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, scene: String, l
         item {
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    PreviewCanvas(scene, layerCount, streamTitle)
+                    PreviewCanvas(scene, layers, streamTitle)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(scene, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -206,7 +207,7 @@ private fun StudioScreen(
                 StatusPill("EDIT MODE", Silver)
             }
         }
-        item { PreviewCanvas(scene, layers.count { it.visible }, title) }
+        item { PreviewCanvas(scene, layers, title) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -360,7 +361,8 @@ private fun SettingsScreen(modifier: Modifier) {
 }
 
 @Composable
-private fun PreviewCanvas(scene: String, visibleLayers: Int, streamTitle: String) {
+private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String) {
+    val visibleLayers = layers.count { it.visible }
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(21.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))))) {
         Column(Modifier.fillMaxSize().padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -393,6 +395,19 @@ private fun PreviewCanvas(scene: String, visibleLayers: Int, streamTitle: String
                 Surface(color = Color(0xCC090C10), shape = RoundedCornerShape(7.dp)) {
                     Text("16:10 • MOCKUP", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Muted, fontSize = 8.sp)
                 }
+            }
+        }
+        val anchors = listOf(Alignment.BottomStart, Alignment.TopStart, Alignment.TopEnd, Alignment.BottomEnd, Alignment.Center)
+        layers.filter { it.visible }.forEachIndexed { index, layer ->
+            Surface(
+                modifier = Modifier.align(anchors[index % anchors.size])
+                    .padding(9.dp)
+                    .offset(x = layer.x.dp, y = layer.y.dp)
+                    .graphicsLayer { alpha = layer.opacity; scaleX = layer.scale; scaleY = layer.scale },
+                color = Color(0xDD090C10), shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, Color(0x667D8791))
+            ) {
+                Text(layer.name, Modifier.padding(horizontal = 9.dp, vertical = 6.dp), color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
