@@ -63,14 +63,31 @@ private fun XPApp() {
     var category by remember { mutableStateOf("Gaming") }
     var scene by remember { mutableStateOf("Gameplay") }
     var selectedLayer by remember { mutableIntStateOf(1) }
-    var nextId by remember { mutableIntStateOf(4) }
-    val layers = remember {
-        mutableStateListOf(
-            LayerItem(1, "Stream title", "Text overlay", Icons.Outlined.TextFields),
-            LayerItem(2, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome),
-            LayerItem(3, "Social handle", "Text overlay", Icons.Outlined.AlternateEmail)
+    var nextId by remember { mutableIntStateOf(13) }
+    val sceneLayers = remember {
+        mutableStateMapOf(
+            "Starting" to mutableStateListOf(
+                LayerItem(1, "Starting soon", "Countdown title", Icons.Outlined.Timer),
+                LayerItem(2, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome),
+                LayerItem(3, "Social handle", "Social identity", Icons.Outlined.AlternateEmail)
+            ),
+            "Gameplay" to mutableStateListOf(
+                LayerItem(4, "Stream title", "Text overlay", Icons.Outlined.TextFields),
+                LayerItem(5, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome),
+                LayerItem(6, "Social handle", "Text overlay", Icons.Outlined.AlternateEmail)
+            ),
+            "BRB" to mutableStateListOf(
+                LayerItem(7, "Be right back", "Scene headline", Icons.Outlined.Coffee),
+                LayerItem(8, "Back in a moment", "Supporting text", Icons.Outlined.TextFields)
+            ),
+            "Ending" to mutableStateListOf(
+                LayerItem(9, "Thanks for watching", "Closing headline", Icons.Outlined.FavoriteBorder),
+                LayerItem(10, "Follow for more", "Call to action", Icons.Outlined.NotificationsNone),
+                LayerItem(11, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome)
+            )
         )
     }
+    val layers = sceneLayers.getValue(scene)
     fun addLayer(name: String, detail: String, icon: ImageVector) {
         layers.add(LayerItem(nextId++, name, detail, icon))
         selectedLayer = layers.last().id
@@ -91,7 +108,10 @@ private fun XPApp() {
             Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, scene, layers, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
             Tab.STUDIO -> StudioScreen(
                 Modifier.padding(padding), liveTitle, { liveTitle = it }, category, { category = it },
-                scene, { scene = it }, layers, selectedLayer, { selectedLayer = it },
+                scene, { nextScene ->
+                    scene = nextScene
+                    selectedLayer = sceneLayers[nextScene]?.firstOrNull()?.id ?: -1
+                }, layers, selectedLayer, { selectedLayer = it },
                 { addLayer(it, "Custom overlay", Icons.Outlined.TextFields) }, { tab = Tab.OVERLAYS }
             )
             Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }) {
@@ -285,7 +305,7 @@ private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit)
         Slider(value = layer.x, onValueChange = { onChange(layer.copy(x = it)) }, valueRange = -100f..100f)
         Text("VERTICAL POSITION  ${layer.y.toInt()}", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Slider(value = layer.y, onValueChange = { onChange(layer.copy(y = it)) }, valueRange = -100f..100f)
-        Text("These values are stored in the editor state. Visual rendering of each layer will be completed in the next interface pass.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        Text("Changes update this scene preview immediately. Each scene keeps its own independent layer layout.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
@@ -363,7 +383,7 @@ private fun SettingsScreen(modifier: Modifier) {
 @Composable
 private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String) {
     val visibleLayers = layers.count { it.visible }
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(21.dp))
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(21.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))))) {
         Column(Modifier.fillMaxSize().padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -393,7 +413,7 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
                 }
                 Spacer(Modifier.weight(1f))
                 Surface(color = Color(0xCC090C10), shape = RoundedCornerShape(7.dp)) {
-                    Text("16:10 • MOCKUP", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Muted, fontSize = 8.sp)
+                    Text("16:9 • DESIGN", Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Muted, fontSize = 8.sp)
                 }
             }
         }
