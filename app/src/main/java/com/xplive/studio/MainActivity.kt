@@ -54,7 +54,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab { HOME, STUDIO, OVERLAYS, SETTINGS }
-private data class LayerItem(val id: Int, val name: String, val detail: String, val icon: ImageVector, val visible: Boolean = true, val opacity: Float = 1f, val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f)
+private enum class LayerKind { TEXT, BRAND, IMAGE, CHAT, WIDGET, ALERT }
+private data class LayerItem(val id: Int, val name: String, val detail: String, val icon: ImageVector, val kind: LayerKind = LayerKind.TEXT, val visible: Boolean = true, val opacity: Float = 1f, val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f)
 
 @Composable
 private fun XPApp() {
@@ -68,12 +69,12 @@ private fun XPApp() {
         mutableStateMapOf(
             "Starting" to mutableStateListOf(
                 LayerItem(1, "Starting soon", "Countdown title", Icons.Outlined.Timer),
-                LayerItem(2, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome),
+                LayerItem(2, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome, LayerKind.BRAND),
                 LayerItem(3, "Social handle", "Social identity", Icons.Outlined.AlternateEmail)
             ),
             "Gameplay" to mutableStateListOf(
                 LayerItem(4, "Stream title", "Text overlay", Icons.Outlined.TextFields),
-                LayerItem(5, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome),
+                LayerItem(5, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome, LayerKind.BRAND),
                 LayerItem(6, "Social handle", "Text overlay", Icons.Outlined.AlternateEmail)
             ),
             "BRB" to mutableStateListOf(
@@ -83,13 +84,13 @@ private fun XPApp() {
             "Ending" to mutableStateListOf(
                 LayerItem(9, "Thanks for watching", "Closing headline", Icons.Outlined.FavoriteBorder),
                 LayerItem(10, "Follow for more", "Call to action", Icons.Outlined.NotificationsNone),
-                LayerItem(11, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome)
+                LayerItem(11, "XP LIVE logo", "Brand element", Icons.Outlined.AutoAwesome, LayerKind.BRAND)
             )
         )
     }
     val layers = sceneLayers.getValue(scene)
-    fun addLayer(name: String, detail: String, icon: ImageVector) {
-        layers.add(LayerItem(nextId++, name, detail, icon))
+    fun addLayer(name: String, detail: String, icon: ImageVector, kind: LayerKind = LayerKind.TEXT) {
+        layers.add(LayerItem(nextId++, name, detail, icon, kind))
         selectedLayer = layers.last().id
         tab = Tab.STUDIO
     }
@@ -112,10 +113,18 @@ private fun XPApp() {
                     scene = nextScene
                     selectedLayer = sceneLayers[nextScene]?.firstOrNull()?.id ?: -1
                 }, layers, selectedLayer, { selectedLayer = it },
-                { addLayer(it, "Custom overlay", Icons.Outlined.TextFields) }, { tab = Tab.OVERLAYS }
+                { addLayer(it, "Custom overlay", Icons.Outlined.TextFields, LayerKind.TEXT) }, { tab = Tab.OVERLAYS }
             )
-            Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }) {
-                addLayer(it, "Custom overlay", Icons.Outlined.Widgets)
+            Tab.OVERLAYS -> OverlaysScreen(Modifier.padding(padding), layers, selectedLayer, { selectedLayer = it }) { name, kind ->
+                val icon = when (kind) {
+                    LayerKind.TEXT -> Icons.Outlined.TextFields
+                    LayerKind.BRAND -> Icons.Outlined.AutoAwesome
+                    LayerKind.IMAGE -> Icons.Outlined.Image
+                    LayerKind.CHAT -> Icons.Outlined.ChatBubbleOutline
+                    LayerKind.WIDGET -> Icons.Outlined.Widgets
+                    LayerKind.ALERT -> Icons.Outlined.NotificationsNone
+                }
+                addLayer(name, "Custom overlay", icon, kind)
             }
             Tab.SETTINGS -> SettingsScreen(Modifier.padding(padding))
         }
@@ -319,7 +328,7 @@ private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit)
 }
 
 @Composable
-private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerItem>, selectedLayer: Int, onSelect: (Int) -> Unit, addLayer: (String) -> Unit) {
+private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerItem>, selectedLayer: Int, onSelect: (Int) -> Unit, addLayer: (String, LayerKind) -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -330,22 +339,22 @@ private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerIt
         item {
             SectionCard("ADD ELEMENT", "Choose an element to place in your scene.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    AddTile(Modifier.weight(1f), Icons.Outlined.TextFields, "Text", "Titles & labels") { addLayer("New text") }
-                    AddTile(Modifier.weight(1f), Icons.Outlined.Image, "Image", "Logo & artwork") { addLayer("Image placeholder") }
+                    AddTile(Modifier.weight(1f), Icons.Outlined.TextFields, "Text", "Titles & labels") { addLayer("New text", LayerKind.TEXT) }
+                    AddTile(Modifier.weight(1f), Icons.Outlined.Image, "Image", "Logo & artwork") { addLayer("Image asset", LayerKind.IMAGE) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    AddTile(Modifier.weight(1f), Icons.Outlined.ChatBubbleOutline, "Chat panel", "Comment frame") { addLayer("Chat panel") }
-                    AddTile(Modifier.weight(1f), Icons.Outlined.Widgets, "Widget", "Info panel") { addLayer("Info widget") }
+                    AddTile(Modifier.weight(1f), Icons.Outlined.ChatBubbleOutline, "Chat panel", "Comment frame") { addLayer("Live chat panel", LayerKind.CHAT) }
+                    AddTile(Modifier.weight(1f), Icons.Outlined.Widgets, "Widget", "Info panel") { addLayer("Stream info widget", LayerKind.WIDGET) }
                 }
             }
         }
         item { SectionHeading("STARTER DESIGNS", "Quick starting points for your broadcast") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                TemplateRow("Minimal silver", "Clean lines and subtle branding", Icons.Outlined.Layers) { addLayer("Minimal silver frame") }
-                TemplateRow("Gamer identity", "Nameplate and social handle", Icons.Outlined.Badge) { addLayer("Gamer nameplate") }
-                TemplateRow("Live chat frame", "Dedicated space for audience chat", Icons.Outlined.Forum) { addLayer("Live chat frame") }
-                TemplateRow("Stream alerts", "Visual area for event notifications", Icons.Outlined.NotificationsNone) { addLayer("Alert panel") }
+                TemplateRow("Minimal silver", "Clean lines and subtle branding", Icons.Outlined.Layers) { addLayer("Minimal silver frame", LayerKind.BRAND) }
+                TemplateRow("Gamer identity", "Nameplate and social handle", Icons.Outlined.Badge) { addLayer("Gamer nameplate", LayerKind.TEXT) }
+                TemplateRow("Live chat frame", "Dedicated space for audience chat", Icons.Outlined.Forum) { addLayer("Live chat frame", LayerKind.CHAT) }
+                TemplateRow("Stream alerts", "Visual area for event notifications", Icons.Outlined.NotificationsNone) { addLayer("Alert panel", LayerKind.ALERT) }
             }
         }
         item {
@@ -461,16 +470,43 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
                 shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) White else Color(0x667D8791))
             ) {
-                Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(layer.icon, null, tint = Silver, modifier = Modifier.size(12.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(layer.name, color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    if (isSelected) {
-                        Spacer(Modifier.width(5.dp))
-                        Icon(Icons.Outlined.OpenInFull, null, tint = White, modifier = Modifier.size(10.dp))
-                    }
-                }
+                LayerPreview(layer)
             }
+        }
+    }
+}
+
+@Composable
+private fun LayerPreview(layer: LayerItem) {
+    when (layer.kind) {
+        LayerKind.TEXT -> Text(layer.name, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        LayerKind.BRAND -> Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.AutoAwesome, null, tint = Silver, modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(layer.name, color = White, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        }
+        LayerKind.IMAGE -> Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Icon(Icons.Outlined.Image, null, tint = Silver, modifier = Modifier.size(18.dp))
+            Text("IMAGE PLACEHOLDER", color = White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            Text("Artwork slot", color = Muted, fontSize = 7.sp)
+        }
+        LayerKind.CHAT -> Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Forum, null, tint = Silver, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("LIVE CHAT", color = White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("Viewer: GG!", color = Silver, fontSize = 8.sp)
+            Text("Viewer: Nice game", color = Silver, fontSize = 8.sp)
+        }
+        LayerKind.WIDGET -> Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(layer.name.uppercase(), color = White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text("STREAM WIDGET", color = Silver, fontSize = 7.sp)
+        }
+        LayerKind.ALERT -> Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.NotificationsActive, null, tint = Silver, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(layer.name, color = White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
