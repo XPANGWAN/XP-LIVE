@@ -105,7 +105,7 @@ private fun XPApp() {
         }
     ) { padding ->
         when (tab) {
-            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, scene, layers, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
+            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, category, scene, layers, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
             Tab.STUDIO -> StudioScreen(
                 Modifier.padding(padding), liveTitle, { liveTitle = it }, category, { category = it },
                 scene, { nextScene ->
@@ -123,7 +123,7 @@ private fun XPApp() {
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, streamTitle: String, scene: String, layers: SnapshotStateList<LayerItem>, openStudio: () -> Unit, openOverlays: () -> Unit) {
+private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String, scene: String, layers: SnapshotStateList<LayerItem>, openStudio: () -> Unit, openOverlays: () -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -181,7 +181,7 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, scene: String, l
         item {
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    PreviewCanvas(scene, layers, streamTitle)
+                    PreviewCanvas(scene, layers, streamTitle, category = category)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(scene, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -235,7 +235,7 @@ private fun StudioScreen(
                 StatusPill("EDIT MODE", Silver)
             }
         }
-        item { PreviewCanvas(scene, layers, title, selectedLayer) }
+        item { PreviewCanvas(scene, layers, title, selectedLayer, category) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -390,7 +390,7 @@ private fun SettingsScreen(modifier: Modifier) {
 }
 
 @Composable
-private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null) {
+private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming") {
     val visibleLayers = layers.count { it.visible }
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(21.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))))) {
@@ -400,11 +400,16 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
                     Text("DESIGN PREVIEW", Modifier.padding(horizontal = 9.dp, vertical = 6.dp), color = Silver, fontSize = 8.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.weight(1f))
-                Surface(color = Color(0xAA090C10), shape = CircleShape) {
-                    Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(5.dp).background(Green, CircleShape))
-                        Spacer(Modifier.width(5.dp))
-                        Text(scene.uppercase(), color = White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xAA090C10), shape = CircleShape) {
+                        Text(category.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 5.dp), color = Silver, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Surface(color = Color(0xAA090C10), shape = CircleShape) {
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(5.dp).background(Green, CircleShape))
+                            Spacer(Modifier.width(5.dp))
+                            Text(scene.uppercase(), color = White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
