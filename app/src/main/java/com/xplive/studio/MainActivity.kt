@@ -273,6 +273,9 @@ private fun StudioScreen(
 @Composable
 private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit) {
     SectionCard("LAYER PROPERTIES", "Fine-tune the selected element.") {
+        OutlinedTextField(value = layer.name, onValueChange = { onChange(layer.copy(name = it)) },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Layer name") }, singleLine = true,
+            shape = RoundedCornerShape(12.dp), colors = fieldColors())
         Text("OPACITY  ${(layer.opacity * 100).toInt()}%", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Slider(value = layer.opacity, onValueChange = { onChange(layer.copy(opacity = it)) }, valueRange = 0f..1f)
         Text("SIZE  ${(layer.scale * 100).toInt()}%", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
