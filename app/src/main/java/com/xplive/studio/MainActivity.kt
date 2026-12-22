@@ -170,7 +170,7 @@ private fun XPApp() {
         }
     ) { padding ->
         when (tab) {
-            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, category, scene, layers, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
+            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, category, scene, layers, canvasRatio, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
             Tab.STUDIO -> StudioScreen(
                 Modifier.padding(padding), liveTitle, { liveTitle = it }, category, { category = it },
                 scene, { nextScene ->
@@ -190,13 +190,13 @@ private fun XPApp() {
                 }
                 addLayer(name, "Custom overlay", icon, kind)
             }
-            Tab.SETTINGS -> SettingsScreen(Modifier.padding(padding))
+            Tab.SETTINGS -> SettingsScreen(Modifier.padding(padding), canvasFormat)
         }
     }
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String, scene: String, layers: SnapshotStateList<LayerItem>, openStudio: () -> Unit, openOverlays: () -> Unit) {
+private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String, scene: String, layers: SnapshotStateList<LayerItem>, canvasRatio: Float, openStudio: () -> Unit, openOverlays: () -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +254,7 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String
         item {
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    PreviewCanvas(scene, layers, streamTitle, category = category)
+                    PreviewCanvas(scene, layers, streamTitle, category = category, canvasRatio = canvasRatio)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(scene, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -454,7 +454,7 @@ private fun OverlaysScreen(modifier: Modifier, layers: SnapshotStateList<LayerIt
 }
 
 @Composable
-private fun SettingsScreen(modifier: Modifier) {
+private fun SettingsScreen(modifier: Modifier, canvasFormat: String) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -467,6 +467,7 @@ private fun SettingsScreen(modifier: Modifier) {
                 SettingLine(Icons.Outlined.DarkMode, "Appearance", "Dark graphite")
                 SettingLine(Icons.Outlined.Language, "Language", "System default")
                 SettingLine(Icons.Outlined.Palette, "Accent style", "Silver")
+                SettingLine(Icons.Outlined.AspectRatio, "Canvas format", canvasFormat)
             }
         }
         item {
