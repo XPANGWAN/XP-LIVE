@@ -210,7 +210,7 @@ private fun XPApp() {
         }
     ) { padding ->
         when (tab) {
-            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, category, activeScene, layers, canvasRatio, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
+            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, category, activeScene, layers, canvasRatio, sceneLayers.size, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
             Tab.STUDIO -> StudioScreen(
                 Modifier.padding(padding), liveTitle, { liveTitle = it }, category, { category = it },
                 activeScene, sceneLayers.keys.toList(), { nextScene ->
@@ -240,7 +240,7 @@ private fun XPApp() {
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String, scene: String, layers: SnapshotStateList<LayerItem>, canvasRatio: Float, openStudio: () -> Unit, openOverlays: () -> Unit) {
+private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String, scene: String, layers: SnapshotStateList<LayerItem>, canvasRatio: Float, sceneCount: Int, openStudio: () -> Unit, openOverlays: () -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -290,7 +290,7 @@ private fun HomeScreen(modifier: Modifier, streamTitle: String, category: String
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 MetricCard(Modifier.weight(1f), Icons.Outlined.Layers, layers.size.toString(), "Overlay layers")
-                MetricCard(Modifier.weight(1f), Icons.Outlined.Movie, "04", "Scene presets")
+                MetricCard(Modifier.weight(1f), Icons.Outlined.Movie, sceneCount.toString().padStart(2, '0'), "Scenes")
                 MetricCard(Modifier.weight(1f), Icons.Outlined.Cast, "—", "Video source")
             }
         }
