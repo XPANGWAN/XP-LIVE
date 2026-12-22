@@ -17,6 +17,8 @@ XP LIVE is being built in stages. The current stage is dedicated to the complete
 - Selected-layer controls for name, opacity, scale, and X/Y placement
 - Overlay library with text, image placeholder, chat panel, and widget elements
 - Starter design presets for branding, gamer identity, chat frame, and alerts
+- Distinct text, brand, image-slot, chat, widget, and alert layer previews
+- Local persistence for stream title, category, active scene, and per-scene layer settings
 - Settings workspace
 - Dark graphite and silver Material Design 3 visual system
 - Vector Material icons and responsive Compose layouts
