@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -303,7 +306,10 @@ private fun StudioScreen(
                 StatusPill("EDIT MODE", Silver)
             }
         }
-        item { PreviewCanvas(scene, layers, title, selectedLayer, category, onSelectLayer) }
+        item { PreviewCanvas(scene, layers, title, selectedLayer, category, onSelectLayer) { id, dx, dy ->
+            val index = layers.indexOfFirst { it.id == id }
+            if (index >= 0) layers[index] = layers[index].copy(x = (layers[index].x + dx).coerceIn(-100f, 100f), y = (layers[index].y + dy).coerceIn(-100f, 100f))
+        } }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -384,7 +390,15 @@ private fun LayerPropertiesCard(layer: LayerItem, onChange: (LayerItem) -> Unit)
         Slider(value = layer.x, onValueChange = { onChange(layer.copy(x = it)) }, valueRange = -100f..100f)
         Text("VERTICAL POSITION  ${layer.y.toInt()}", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Slider(value = layer.y, onValueChange = { onChange(layer.copy(y = it)) }, valueRange = -100f..100f)
-        Text("Changes update this scene preview immediately. Each scene keeps its own independent layer layout.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onChange(layer.copy(x = 0f, y = 0f)) }, shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Outlined.CenterFocusStrong, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(5.dp)); Text("Center layer", fontSize = 10.sp)
+            }
+            OutlinedButton(onClick = { onChange(layer.copy(opacity = 1f, scale = 1f)) }, shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Outlined.RestartAlt, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(5.dp)); Text("Reset style", fontSize = 10.sp)
+            }
+        }
+        Text("Drag an element directly on the preview to reposition it. Each scene keeps its own independent layout.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
@@ -460,7 +474,8 @@ private fun SettingsScreen(modifier: Modifier) {
 }
 
 @Composable
-private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming", onSelectLayer: ((Int) -> Unit)? = null) {
+private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: String, selectedLayer: Int? = null, category: String = "Gaming", onSelectLayer: ((Int) -> Unit)? = null, onMoveLayer: ((Int, Float, Float) -> Unit)? = null) {
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
     val visibleLayers = layers.count { it.visible }
     val canvasColors = when (scene) {
         "Starting" -> listOf(Color(0xFF29313A), Color(0xFF151B22), Color(0xFF080A0D))
@@ -525,6 +540,12 @@ private fun PreviewCanvas(scene: String, layers: List<LayerItem>, streamTitle: S
             Surface(
                 modifier = Modifier.align(anchors[index % anchors.size])
                     .then(if (onSelectLayer != null) Modifier.clickable { onSelectLayer(layer.id) } else Modifier)
+                    .then(if (onMoveLayer != null) Modifier.pointerInput(layer.id) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            onMoveLayer(layer.id, dragAmount.x / density, dragAmount.y / density)
+                        }
+                    } else Modifier)
                     .padding(9.dp)
                     .offset(x = layer.x.dp, y = layer.y.dp)
                     .graphicsLayer { alpha = layer.opacity; scaleX = layer.scale; scaleY = layer.scale },
