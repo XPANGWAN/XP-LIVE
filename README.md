@@ -8,10 +8,12 @@ XP LIVE is being built in stages. The current stage is dedicated to the complete
 
 - Home dashboard with studio status and workspace overview
 - Studio editor with a dedicated 16:10 design preview canvas
-- Scene selector: Starting, Gameplay, BRB, and Ending
+- Four independent scene layouts: Starting, Gameplay, BRB, and Ending
+- Scene-specific starter overlays and contextual preview labels
 - Stream title and category controls
 - Overlay layer list with selection, visibility toggles, and removal
 - Live preview rendering for visible overlay labels
+- Selected-layer highlight in the design preview
 - Selected-layer controls for name, opacity, scale, and X/Y placement
 - Overlay library with text, image placeholder, chat panel, and widget elements
 - Starter design presets for branding, gamer identity, chat frame, and alerts
