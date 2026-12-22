@@ -10,7 +10,8 @@ XP LIVE is being built in stages. The current stage is dedicated to the complete
 - Studio editor with switchable portrait 9:16 and landscape 16:9 design canvases
 - Direct drag-to-position interaction for overlay layers
 - One-tap layer centering and style reset controls
-- Four independent scene layouts: Starting, Gameplay, BRB, and Ending
+- Four starter scene layouts: Starting, Gameplay, BRB, and Ending
+- Create and save additional custom scenes with independent layer collections
 - Scene-specific starter overlays and contextual preview labels
 - Stream title and category controls
 - Overlay layer list with selection, visibility toggles, duplication, reordering, and removal
