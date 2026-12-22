@@ -87,7 +87,7 @@ private fun XPApp() {
         }
     ) { padding ->
         when (tab) {
-            Tab.HOME -> HomeScreen(Modifier.padding(padding), scene, layers.size, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
+            Tab.HOME -> HomeScreen(Modifier.padding(padding), liveTitle, scene, layers.size, { tab = Tab.STUDIO }, { tab = Tab.OVERLAYS })
             Tab.STUDIO -> StudioScreen(
                 Modifier.padding(padding), liveTitle, { liveTitle = it }, category, { category = it },
                 scene, { scene = it }, layers, selectedLayer, { selectedLayer = it },
@@ -102,7 +102,7 @@ private fun XPApp() {
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, scene: String, layerCount: Int, openStudio: () -> Unit, openOverlays: () -> Unit) {
+private fun HomeScreen(modifier: Modifier, streamTitle: String, scene: String, layerCount: Int, openStudio: () -> Unit, openOverlays: () -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -160,7 +160,7 @@ private fun HomeScreen(modifier: Modifier, scene: String, layerCount: Int, openS
         item {
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    PreviewCanvas(scene, layerCount)
+                    PreviewCanvas(scene, layerCount, streamTitle)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(scene, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -206,7 +206,7 @@ private fun StudioScreen(
                 StatusPill("EDIT MODE", Silver)
             }
         }
-        item { PreviewCanvas(scene, layers.count { it.visible }) }
+        item { PreviewCanvas(scene, layers.count { it.visible }, title) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SCENES", color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -357,7 +357,7 @@ private fun SettingsScreen(modifier: Modifier) {
 }
 
 @Composable
-private fun PreviewCanvas(scene: String, visibleLayers: Int) {
+private fun PreviewCanvas(scene: String, visibleLayers: Int, streamTitle: String) {
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(21.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF202830), Color(0xFF10151B), Color(0xFF080A0D))))) {
         Column(Modifier.fillMaxSize().padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -383,8 +383,8 @@ private fun PreviewCanvas(scene: String, visibleLayers: Int) {
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("XP LIVE", color = White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-                    Text("$visibleLayers visible layers", color = Silver, fontSize = 8.sp)
+                    Text(streamTitle.ifBlank { "Your stream title" }, color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("XP LIVE  •  $visibleLayers ACTIVE LAYERS", color = Silver, fontSize = 8.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 Surface(color = Color(0xCC090C10), shape = RoundedCornerShape(7.dp)) {
